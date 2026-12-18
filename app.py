@@ -79,6 +79,10 @@ st.markdown("""
         border: 1px solid #263945;
         margin-bottom: 14px;
     }
+    /* Legibilidad de avisos y errores */
+    div[data-testid="stAlert"] p, div[data-testid="stAlert"] div {
+        color: #111111 !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -89,14 +93,29 @@ LEAGUES = {
 }
 
 # --- FUNCIONES DE CONEXIÓN Y CACHÉ ---
+BROWSER_HEADERS = {
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+    "Origin": "https://www.sofascore.com",
+    "Referer": "https://www.sofascore.com/",
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Site": "same-site",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+}
+
 def fetch_json(path):
-    try:
-        r = requests.get(f"{BASE_URL}{path}", impersonate="chrome120", timeout=12)
-        if r.status_code == 200:
-            return r.json(), None
-        return None, f"HTTP {r.status_code}"
-    except Exception as e:
-        return None, str(e)
+    url = f"{BASE_URL}{path}"
+    for profile in ("chrome120", "safari17_0", "chrome116"):
+        try:
+            session = requests.Session()
+            r = session.get(url, headers=BROWSER_HEADERS, impersonate=profile, timeout=12)
+            if r.status_code == 200:
+                return r.json(), None
+            last_err = f"HTTP {r.status_code}"
+        except Exception as e:
+            last_err = str(e)
+    return None, last_err
 
 @st.cache_data(ttl=45, show_spinner=False)
 def get_fixtures_by_date(date_str):
